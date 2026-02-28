@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+
+# Environment variables
+.env
+
+# Project specific
+hardware-control/dataset/raw/*
+!hardware-control/dataset/raw/.gitkeep
+hardware-control/dataset/processed/*
+!hardware-control/dataset/processed/.gitkeep
+
+# IDEs
+.vscode/
+.idea/

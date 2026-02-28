@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  vision-guard-edge:
+    build: .
+    container_name: vision_guard_edge
+    restart: always
+    # Phải có đặc quyền để truy cập Camera và GPIO (nếu cần)
+    privileged: true
+    # Mapping thiết bị camera (/dev/video0)
+    devices:
+      - "/dev/video0:/dev/video0"
+      # Âm thanh: Map thiết bị card sound
+      - "/dev/snd:/dev/snd"
+    # Lắng nghe bàn phím pynput đôi khi cần giao tiếp input devices trực tiếp
+    volumes:
+      - "/dev/input:/dev/input"
+      # Mapping môi trường env
+      - "./.env:/app/.env"
+      # Để giữ lại dữ liệu thu được (nếu muốn)
+      - "./hardware-control/dataset:/app/hardware-control/dataset"
+    # Cấp TTY và luồng nhập chuẩn (cần thiết để lắng nghe phím Terminal qua Docker)
+    stdin_open: true
+    tty: true
+    # Kết nối mạng host để tránh lỗi mDNS hoặc call API localhost backend nếu chung máy
+    network_mode: "host"
+    environment:
+      # Giúp pygame nhận biết không có màn hình GUI (dùng dummy video)
+      - SDL_VIDEODRIVER=dummy
+      # Cấu hình âm thanh ALSA
+      - ALSA_CARD=0

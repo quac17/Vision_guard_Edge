@@ -1,0 +1,22 @@
+# --- Essential Dependencies (Works on PC & Pi) ---
+numpy>=1.21.0
+requests>=2.28.0
+python-dotenv>=1.0.0
+pygame>=2.1.0
+# Đã tự code thư viện TerminalListener nên không cần pynput gây lỗi X11 nữa
+# pynput>=1.7.0
+
+# --- Edge Vision (OpenCV) ---
+# On PC: pip install opencv-python
+# On Pi: Use headless to save memory
+opencv-contrib-python-headless
+
+# --- AI Inference (TFLite) ---
+# NOTE: tflite-runtime is for Pi/Linux ONLY.
+# On Windows PC: The code will automatically run in "Mock Mode" (Simulation).
+# If you want to run real AI on PC, install: pip install tensorflow
+# On Raspberry Pi:
+# tflite-runtime
+
+# --- Optional Hardware Control ---
+# RPi.GPIO
