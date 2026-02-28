@@ -1,8 +1,9 @@
 # --- Essential Dependencies (Works on PC & Pi) ---
-numpy>=1.21.0
+numpy>=1.21.0,<2.0.0
 requests>=2.28.0
 python-dotenv>=1.0.0
 pygame>=2.1.0
+psutil>=5.9.0
 # Đã tự code thư viện TerminalListener nên không cần pynput gây lỗi X11 nữa
 # pynput>=1.7.0
 

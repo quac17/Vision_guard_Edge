@@ -1,4 +1,4 @@
-version: '3.8'
+# Sử dụng compose format mới nhất (không cần trường version)
 
 services:
   vision-guard-edge:

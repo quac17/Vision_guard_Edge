@@ -75,22 +75,24 @@ Mở Terminal trên Pi và chạy lệnh:
 ```bash
 curl -fsSL https://get.docker.com -o get-docker.sh
 sudo sh get-docker.sh
-sudo usermod -aG docker pi  # Thay 'pi' bằng tên user của bạn
+sudo usermod -aG docker pi4  # Thay 'pi4' bằng tên user đang đăng nhập của bạn
 ```
-*Lưu ý: Sau khi chạy lệnh usermod, bạn nên khởi động lại Pi (sudo reboot) để quyền được áp dụng.*
+
+*🔥 LƯU Ý QUAN TRỌNG: Để quyền `usermod` vừa cấp có hiệu lực lền Docker, bạn bắt buộc phải **Đăng xuất (Logout) rồi Đăng nhập lại** HĐH Raspberry, hoặc đơn giản nhất là cứ thêm chữ `sudo` trước mọi lệnh docker ở Bước 2.*
 
 **Bước 2: Clone Code và Chạy**
-Tại thư mục gốc của dự án (`Vision_Guard_Edge`), bạn chỉ cần gõ 1 lệnh duy nhất:
+Tại thư mục gốc của dự án (`Vision_Guard_Edge`), bạn chỉ cần gõ 1 lệnh duy nhất (nhớ thêm `sudo` nếu gặp lỗi Permission Denied):
 ```bash
-docker compose up -d --build
+sudo docker compose up -d --build
 ```
 Hệ thống sẽ tự động tải các components cần thiết (chỉ lâu ở lần đầu tiên), thiết lập môi trường Python 3.11, và tự động gọi file `hardware-control/main.py`.
 
-**Bước 3: Xem log hệ thống**
-Để xem chương trình đang in ra log gì (ai đang được điểm danh), dùng lệnh:
+**Bước 3: Tương tác và Xem kết quả nhận diện**
+Vì chương trình yêu cầu bạn bấm phím (Space, c) để điều khiển (nếu mất UI), bạn không dùng lệnh xem log thông thường mà cần "gắn" (attach) Terminal của bạn vào bên trong Docker bằng lệnh sau:
 ```bash
-docker logs -f vision_guard_edge
+docker attach vision_guard_edge
 ```
+*(Để thoát ra khỏi màn hình này mà không làm tắt chương trình, nhấn tổ hợp phím `Ctrl + P`, sau đó `Ctrl + Q`. Nếu bạn nhấn tổ hợp phím `Ctrl + C`, chương trình bên trong Docker sẽ dừng).*
 
 ---
 
@@ -114,43 +116,48 @@ pip install -r requirements.txt
 python hardware-control/main.py
 ```
 
-- Nhấn **Space** tại cửa sổ Terminal để chụp ảnh điểm danh.
-- Nhấn **c** tại Terminal để chuyển đổi chế độ On-Bus / Off-Bus.
-- Nhấn **q** để thoát chương trình.
+- Nhấn **Space** tại cửa sổ Terminal (hoặc cửa sổ Camera) để chụp ảnh điểm danh.
+- Nhấn **c** để chuyển đổi chế độ On-Bus / Off-Bus.
+- Đóng cửa sổ Camera hoặc nhấn **Ctrl+C** ở Terminal để thoát chương trình.
 
 ## ⚙️ Cấu hình
 
 ### File cấu hình
 
-- `edge-device-pi4/iot-integration/config.yaml`: Cấu hình ThingsBoard
-- `edge-device-pi4/hardware-control/camera_utils.py`: Cấu hình camera
-- `edge-device-pi4/ai-recognition/utils.py`: Cấu hình nhận diện
+- `iot-integration/config.yaml`: Cấu hình ThingsBoard (nếu có sử dụng IoT platform)
+- `hardware-control/camera_utils.py`: Cấu hình độ trễ, số lượng ảnh chụp, pin chân GPIO
+- `ai-recognition/recognizer.py`: Cấu hình ngưỡng nhận diện `threshold`. Mức mặc định hiện tại là `0.45` do đang sử dụng thuật toán **Cosine Distance**. Hạ mức này xuống nếu muốn hệ thống khắt khe hơn (khó nhận diện hơn nhưng tránh nhận nhầm).
 
-### Biến môi trường
+### Biến môi trường (`.env`)
 
-- `CAMERA_INDEX`: Chỉ số camera (mặc định 0)
-- `RAW_DIR`: Thư mục lưu ảnh gốc
-- `PROCESSED_DIR`: Thư mục lưu ảnh đã xử lý
+- `API_BASE_URL`: Chỉnh sửa địa chỉ backend (Mặc định: `http://localhost:8000`)
+- *(Có thể gán bằng cách copy file `.env` vào cùng thư mục chạy lệnh Docker).*
 
 ## 🧪 Kiểm tra và gỡ lỗi
 
-### Kiểm tra camera
+### Kiểm tra camera phần cứng
 
 ```bash
-python3 -c "import cv2; cap = cv2.VideoCapture(0); print(cap.read())"
+python3 -c "import cv2; cap = cv2.VideoCapture(0); ret, frame = cap.read(); print('Camera hoạt động:' if ret else 'Lỗi camera')"
 ```
 
-### Kiểm tra kết nối IoT
+### Kiểm tra mô hình AI trong Docker
 
 ```bash
-python3 edge-device-pi4/iot-integration/thingsboard_client.py
+docker exec -it vision_guard_edge python -c "import tflite_runtime.interpreter as tflite; print('TFLite version:', tflite.__version__)"
 ```
 
-### Kiểm tra mô hình AI
+### Kiểm thử độ chính xác (Accuracy Benchmark) & Hiệu năng hệ thống (Metrics)
 
+Hệ thống có trang bị sẵn công cụ đo lường tự động độ ăn CPU, RAM và độ chính xác của Model (bằng khoảng cách Cosine và Majority Voting). Để chạy test dựa trên thư mục ảnh `test_data/`:
 ```bash
-python3 -c "import tensorflow as tf; print(tf.__version__)"
+# Chạy nếu không dùng docker
+python ai-recognition/run_test.py
+
+# Nếu dùng docker
+docker exec -it vision_guard_edge python /app/ai-recognition/run_test.py
 ```
+*(Sau khi test xong, máy sẽ tự động đổ 2 file CSV báo cáo thông số vào thư mục `test_reports/`)*
 
 ## 🤝 Đóng góp
 
@@ -163,8 +170,3 @@ python3 -c "import tensorflow as tf; print(tf.__version__)"
 ## 📄 Giấy phép
 
 Dự án này được phát triển cho mục đích học tập và nghiên cứu. Vui lòng không sử dụng cho mục đích thương mại mà không có sự cho phép.
-
-## 👨‍💻 Tác giả
-
-- **Nhóm 1 - Lớp AIoT K26**
-- **Giảng viên**: ThS. Nguyễn Văn

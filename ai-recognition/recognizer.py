@@ -20,7 +20,7 @@ except ImportError:
     print("Thông báo: Không tìm thấy thư viện TFLite. Hệ thống sẽ tạo vector ngẫu nhiên để test luồng.")
 
 class FaceRecognizer:
-    def __init__(self, model_path, db_path, threshold=1.0):
+    def __init__(self, model_path, db_path, threshold=0.45):
         self.threshold = threshold
         self.face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
         self.eye_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_eye.xml')
@@ -47,7 +47,7 @@ class FaceRecognizer:
                 print(f"CẢNH BÁO: Không tìm thấy file model tại {model_path}")
         
         # 3. API Configuration
-        self.api_base_url = os.getenv("API_BASE_URL", "http://localhost:8000")
+        self.api_base_url = os.getenv("API_BASE_URL", "http://100.85.100.28:8000")
         self.edge_mode = "on_bus" # Default mode
         print(f"API Base URL: {self.api_base_url}")
 
@@ -114,8 +114,10 @@ class FaceRecognizer:
         Trích xuất vector 512 chiều từ ảnh khuôn mặt
         """
         if self.interpreter is None:
-            # Nếu chạy Mock Mode, trả về vector ngẫu nhiên để không gây lỗi luồng
-            return np.random.rand(512)
+            # Nếu chạy Mock Mode, trả về vector ngẫu nhiên.
+            # Tự động đồng bộ số chiều (128 hoặc 512) với database hiện tại để tránh lỗi shape
+            mock_dim = len(list(self.database.values())[0]) if self.database else 512
+            return np.random.rand(mock_dim)
 
         # 1. Resize và chuẩn hóa màu RGB
         face_img = cv2.resize(face_img, (112, 112))
@@ -147,8 +149,8 @@ class FaceRecognizer:
     def recognize_batch(self, image_dir):
         """
         Nhận diện dựa trên một tập hợp ảnh.
-        Yêu cầu mới: Sử dụng khoảng cách Euclid. Tất cả các mẫu trong đợt chụp
-        đều phải vượt qua ngưỡng (threshold) đối với cùng một định danh.
+        Sử dụng Khoảng cách Cosine (Cosine Distance) thay vì L2 để tăng độ chính xác,
+        để phù hợp với đặc thù của các model nhận diện (như MobileFaceNet chú trọng vào góc vector).
         """
         batch_embeddings = []
         
@@ -172,23 +174,28 @@ class FaceRecognizer:
             return "Unknown (No face detected)", 0.0
 
         min_avg_dist     = float('inf')
-        best_name_in_thresh = None   # Người gần nhất VÀ lọt ngưỡng
-        closest_name_anyway = "None" # Người gần nhất tuyệt đối (dù không lọt ngưỡng)
-
+        best_name_in_thresh = None   
+        closest_name_anyway = "None" 
+        
         for name, db_embedding in self.database.items():
             db_vec = np.array(db_embedding)
 
-            # Tính khoảng cách từng mẫu trong batch tới centroid DB
-            dists = [np.linalg.norm(sample - db_vec) for sample in batch_embeddings]
+            # Tính khoảng cách Cosine Distance (Càng gần 0.0 càng giống)
+            # Độ đo này đặc biệt hiệu quả với các model chuẩn hóa học theo góc (Angular Margin)
+            dists = [1.0 - np.dot(sample, db_vec) for sample in batch_embeddings]
             current_avg_dist = np.mean(dists)
 
-            # Track người gần nhất tuyệt đối (để báo cáo khi không nhận diện được)
+            # Track người gần nhất tuyệt đối
             if current_avg_dist < min_avg_dist:
                 min_avg_dist = current_avg_dist
                 closest_name_anyway = name
 
-            # Logic chính: TẤT CẢ mẫu phải qua ngưỡng VÀ phải là gần nhất cho đến nay
-            if all(d < self.threshold for d in dists):
+            # Áp dụng chiến thuật "Bỏ phiếu quá bán" (Majority Voting)
+            # Tăng tính chịu đựng (Robustness) nếu có 1 ảnh bị nhòe/sai trễ trong 3 ảnh chụp
+            pass_count = sum(1 for d in dists if d < self.threshold)
+            
+            # Nếu hơn một nửa số ảnh trong lượt (ví dụ 2/3) vượt qua ngưỡng quy định
+            if pass_count > len(batch_embeddings) / 2:
                 if best_name_in_thresh is None or current_avg_dist < min_avg_dist:
                     best_name_in_thresh = name
 

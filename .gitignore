@@ -19,3 +19,19 @@ hardware-control/dataset/processed/*
 # IDEs
 .vscode/
 .idea/
+
+#image
+*.webp
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+*.tiff
+*.tif
+*.svg
+*.ico
+*.jfif
+*.heic
+*.heif
+*.webp
